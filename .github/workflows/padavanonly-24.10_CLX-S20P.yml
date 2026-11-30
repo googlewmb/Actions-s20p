@@ -104,15 +104,60 @@ jobs:
         cd openwrt
         $GITHUB_WORKSPACE/$DIY_P1_SH
 
-    - name: 更新feeds & 应用patch & DIY_P2_SH & 安装feeds
+    
+    - name: 更新feeds & 检查S20P适配 & DIY_P2_SH & 安装feeds
       run: |
-        chmod +x $DIY_P2_SH
+        set -e
+
+        chmod +x "$DIY_P2_SH"
         cd openwrt
+
+        echo "========================================"
+        echo "更新官方及第三方 feeds"
+        echo "========================================"
+
         ./scripts/feeds update -a
-        cp $GITHUB_WORKSPACE/padavanonly-24.10/CLX-S20P/fix.patch fix.patch
-        git apply fix.patch
-        $GITHUB_WORKSPACE/$DIY_P2_SH
+
+        echo "========================================"
+        echo "检查 CLX S20P 设备适配"
+        echo "========================================"
+
+        DTS="target/linux/mediatek/dts-ext/mt7986a-clx-s20p.dts"
+        UBOOT="package/boot/uboot-envtools/files/mediatek_filogic"
+        NETWORK="target/linux/mediatek/filogic/base-files/etc/board.d/02_network"
+        CALDATA="target/linux/mediatek/filogic/base-files/lib/preinit/90_extract_caldata"
+
+        # 检查 S20P DTS
+        test -f "$DTS"
+        grep -q 'compatible = "clx,s20p"' "$DTS"
+
+        # 检查 U-Boot 环境配置
+        grep -q 'clx,s20p' "$UBOOT"
+
+        # 检查六个 LAN 口及 WAN 配置
+        grep -q 'clx,s20p)' "$NETWORK"
+        grep -q 'lan1 lan2 lan3 lan4 lan5 lan6' "$NETWORK"
+
+        # 检查 S20P EEPROM 提取逻辑
+        grep -q 'clx,s20p\*' "$CALDATA"
+        grep -q 'MT7986_iPAiLNA_EEPROM_AX6000.bin' "$CALDATA"
+
+        echo "CLX S20P 设备适配检查通过"
+
+        echo "========================================"
+        echo "执行 DIY_P2_SH"
+        echo "========================================"
+
+        "$GITHUB_WORKSPACE/$DIY_P2_SH"
+
+        echo "========================================"
+        echo "安装 feeds"
+        echo "========================================"
+
         ./scripts/feeds install -a
+
+        echo "S20P feeds 和 DIY2 处理完成"
+
 
     - name: 加载config
       run: |
