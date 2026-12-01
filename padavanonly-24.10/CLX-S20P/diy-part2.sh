@@ -108,6 +108,90 @@ echo "更新并安装新依赖索引..."
 ./scripts/feeds install -f microsocks || true
 ./scripts/feeds install -a
 
+
+
+###############################################################################
+# 1.6 修复 GCC 14 + musl Fortify format-nonliteral 编译错误
+#
+# 修复：
+# fortify/stdio.h:
+# error: format not a string literal
+# [-Werror=format-nonliteral]
+#
+# 仅针对 Fortify 的 snprintf / sprintf 包装函数
+# 不关闭全局 Werror，不修改其他编译警告
+###############################################################################
+
+echo
+echo "========================================"
+echo "修复 Fortify format-nonliteral"
+echo "========================================"
+
+FORTIFY_PATCH_DIR="toolchain/fortify-headers/patches"
+FORTIFY_PATCH="${FORTIFY_PATCH_DIR}/003-stdio.h-ignore-Wformat-nonliteral-in-snprintf-and-sp.patch"
+
+mkdir -p "$FORTIFY_PATCH_DIR"
+
+if [ ! -f "$FORTIFY_PATCH" ]; then
+    cat > "$FORTIFY_PATCH" <<'EOF'
+From 793d85b802e8b1a179134056894249c5a0270c72 Mon Sep 17 00:00:00 2001
+From: Hauke Mehrtens <hauke@hauke-m.de>
+Date: Sun, 15 Feb 2026 19:03:50 +0100
+Subject: stdio.h: ignore -Wformat-nonliteral in snprintf and sprintf
+
+Some applications activate -Werror=format-nonliteral.
+This warning is triggered inside the fortify wrappers.
+
+Ignore this warning only inside the affected wrapper functions.
+
+---
+ include/stdio.h | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+--- a/include/stdio.h
++++ b/include/stdio.h
+@@ -98,7 +98,10 @@ _FORTIFY_FN(snprintf) int snprintf(char
+
+ 	if (__n > __b)
+ 		__builtin_trap();
++#pragma GCC diagnostic push
++#pragma GCC diagnostic ignored "-Wformat-nonliteral"
+ 	return __orig_snprintf(__s, __n, __f, __builtin_va_arg_pack());
++#pragma GCC diagnostic pop
+ }
+
+ _FORTIFY_FN(sprintf) int sprintf(char *__s, const char *__f, ...)
+@@ -106,6 +109,8 @@ _FORTIFY_FN(sprintf) int sprintf(char *_
+ 	size_t __b = __builtin_object_size(__s, 0);
+ 	int __r;
+
++#pragma GCC diagnostic push
++#pragma GCC diagnostic ignored "-Wformat-nonliteral"
+ 	if (__b != (size_t)-1) {
+ 		__r = __orig_snprintf(__s, __b, __f, __builtin_va_arg_pack());
+ 		if (__r != -1 && (size_t)__r >= __b)
+@@ -114,6 +119,7 @@ _FORTIFY_FN(sprintf) int sprintf(char *_
+ 		__r = __orig_sprintf(__s, __f, __builtin_va_arg_pack());
+ 	}
+ 	return __r;
++#pragma GCC diagnostic pop
+ }
+
+ #ifdef __cplusplus
+EOF
+fi
+
+echo "Fortify 补丁文件已准备：${FORTIFY_PATCH}"
+
+if [ -f toolchain/fortify-headers/Makefile ]; then
+    echo "确认 fortify-headers 源码目录存在"
+else
+    echo "WARNING: 当前源码没有 toolchain/fortify-headers/Makefile"
+    echo "请确认当前分支是否使用 OpenWrt fortify-headers"
+fi
+
+
+
 ###############################################################################
 # 2. 公共函数与来源优先级配置
 ###############################################################################
