@@ -40,7 +40,7 @@ env:
   OPENWRT_NAME: padavanonly-24.10
   UPLOAD_TAG_NAME: supergateway_s20p
   REPO_URL: https://github.com/SmartRouterZone/CLX-S20P
-  REPO_BRANCH: 24.10-mtk-k6.6
+  REPO_BRANCH: merge-24.10
   FEEDS_CONF: padavanonly-24.10/CLX-S20P/feeds.conf.default
   CONFIG_FILE: padavanonly-24.10/CLX-S20P/config.buildinfo
   DIY_P1_SH: padavanonly-24.10/CLX-S20P/diy-part1.sh
